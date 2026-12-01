@@ -13,9 +13,12 @@ public class NPCScript : MonoBehaviour
     [SerializeField] GameObject gem;
     [SerializeField] GameObject van;
 
+    [Header("Estado")]
+    [SerializeField] bool hasLoot;
+
     NavMeshAgent agent;
     BehaviourTree tree;
-    [SerializeField] Node.Status lastStatus;
+    [Space(8), SerializeField] Node.Status lastStatus;
 
 
     void Awake()
@@ -28,8 +31,17 @@ public class NPCScript : MonoBehaviour
     {
         tree = new BehaviourTree("Thief");
 
-        Leaf moveToMonaLisa = new Leaf("MoveToMonaLisa", new MoveToTarget(transform, agent, monaLisa.transform));
-        tree.AddChild(moveToMonaLisa);
+        //Secuencia: Robar la Gema
+        Leaf isGemPresent = new Leaf("IsGemPresent?", new Condition(() => gem.activeInHierarchy));
+        Leaf moveToGem = new Leaf("MoveToGem", new MoveToTarget(transform, agent, gem.transform));
+        Leaf stealGem = new Leaf("StealGem", new Steal(gem, OnItemStolen));
+
+        Sequence stealGemSequence = new Sequence("StealGem");
+        stealGemSequence.AddChild(isGemPresent);
+        stealGemSequence.AddChild(moveToGem);
+        stealGemSequence.AddChild(stealGem);
+
+        tree.AddChild(stealGemSequence);
 
         tree.PrintTree();
     }
@@ -45,11 +57,9 @@ public class NPCScript : MonoBehaviour
         }
     }
 
-    void OnTriggerEnter(Collider other)
+    void OnItemStolen(GameObject item)
     {
-        if (other.gameObject.name.Equals("GetMonaLisa"))
-        {
-            monaLisa.SetActive(false);
-        }
+        hasLoot = true;
+        Debug.Log($"Ha robado: {item.name}");
     }
 }

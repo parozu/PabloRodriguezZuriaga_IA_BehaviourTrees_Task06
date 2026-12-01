@@ -181,7 +181,6 @@ namespace PathFinding.BehaviourTrees
                 var status = children[currentChild].Process();
                 if(status != Status.Success) return status;
                 currentChild++;
-
             }
 
             //Todos los hijos han terminado con éxito. Reiniciamos para volver a evaluar desde el principio.

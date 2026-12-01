@@ -167,4 +167,24 @@ namespace PathFinding.BehaviourTrees
         public void Reset() => hasDestination = false;
     }    
 
+    public class Steal : IStrategy
+    {
+        readonly GameObject item;
+        readonly Action<GameObject> onStolen; //Aviso a NPCScript
+
+        public Steal(GameObject item, Action<GameObject> onStolen = null)
+        {
+            this.item = item;
+            this.onStolen = onStolen;
+        }
+
+        public Node.Status Process()
+        {
+            if (item == null || !item.activeInHierarchy) return Node.Status.Failure;
+
+            item.SetActive(false);
+            onStolen?.Invoke(item);
+            return Node.Status.Success;
+        }
+    }
 }
