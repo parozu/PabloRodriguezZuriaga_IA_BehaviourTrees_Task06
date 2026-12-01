@@ -15,6 +15,7 @@ public class NPCScript : MonoBehaviour
 
     [Header("Estado")]
     [SerializeField] bool hasLoot;
+    [SerializeField] bool hasEscaped;
 
     NavMeshAgent agent;
     BehaviourTree tree;
@@ -29,16 +30,36 @@ public class NPCScript : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        tree = new BehaviourTree("Thief");
+        tree = new BehaviourTree("ThiefBT");
 
         //Selector
+        Selector thief = new Selector("Thief");
+        thief.AddChild(BuildEscapeSequence()); //Si debe huir --> HUYE
+        thief.AddChild(BuildStealSomething()); //Si no --> INTENTA ROBAR
+
+        tree.AddChild(thief);
+
+        tree.PrintTree();
+    }
+
+    Sequence BuildEscapeSequence()
+    {
+        Selector shouldEscape = new Selector("ShouldEscape");
+        shouldEscape.AddChild(new Leaf("HasLoot?", new Condition(() => hasLoot)));
+
+        Sequence escape = new Sequence("Escape");
+        escape.AddChild(shouldEscape);
+        escape.AddChild(new Leaf("MoveToVan", new MoveToTarget(transform, agent, van.transform, 3f)));  // continua
+        escape.AddChild(new Leaf("EnterVan",  new ActionStrategy(OnEscaped)));                          // instantánea
+        return escape;
+    }
+
+    Selector BuildStealSomething()
+    {
         Selector stealSomething = new Selector("StealSomething");
         stealSomething.AddChild(BuildStealSequence("Gem", gem));
         stealSomething.AddChild(BuildStealSequence("MonaLisa", monaLisa, 2f));
-
-        tree.AddChild(stealSomething);
-
-        tree.PrintTree();
+        return stealSomething;
     }
 
     Sequence BuildStealSequence(string itemName, GameObject item, float arriveDistance = 1f)
@@ -69,5 +90,13 @@ public class NPCScript : MonoBehaviour
     {
         hasLoot = true;
         Debug.Log($"Ha robado: {item.name}");
+    }
+
+    void OnEscaped()
+    {
+        hasEscaped = true;
+        agent.ResetPath();
+        Debug.Log("[Thief] Ha escapado en la furgoneta");
+        gameObject.SetActive(false);
     }
 }

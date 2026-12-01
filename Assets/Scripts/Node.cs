@@ -5,8 +5,7 @@ using UnityEngine;
 
 namespace PathFinding.BehaviourTrees
 {
-
-     // UntilSuccess
+    // UntilSuccess
     // Repeat
     public class UntilFail : Node {
         public UntilFail(string name) : base(name) { }
@@ -43,6 +42,7 @@ namespace PathFinding.BehaviourTrees
         public RandomSelector(string name, int priority = 0) : base(name, priority) { }
     }
     */
+
     public class PrioritySelector : Selector {
         List<Node> sortedChildren;
         List<Node> SortedChildren => sortedChildren ??= SortChildren();
@@ -73,7 +73,6 @@ namespace PathFinding.BehaviourTrees
             return Status.Failure;
         }
     }
-    
     
     public class Node
     {
@@ -111,7 +110,7 @@ namespace PathFinding.BehaviourTrees
 
         public override Status Process()
         {
-            if (currentChild < children.Count)
+            while (currentChild < children.Count)
             {
                 switch (children[currentChild].Process())
                 {
@@ -122,7 +121,7 @@ namespace PathFinding.BehaviourTrees
                         return Status.Success;
                     default:
                         currentChild++;
-                        return Status.Running;
+                        break;
                 }
             }
 
@@ -130,24 +129,25 @@ namespace PathFinding.BehaviourTrees
             return Status.Failure;
         }
     }
+
     public class Sequence : Node
     {
         public Sequence(string name, int priority = 0) : base(name, priority) { }
 
         public override Status Process()
         {
-            if (currentChild < children.Count)
+            while (currentChild < children.Count)
             {
                 switch (children[currentChild].Process())
                 {
                     case Status.Running:
                         return Status.Running;
                     case Status.Failure:
-                        currentChild = 0;
+                        Reset();
                         return Status.Failure;
                     default:
                         currentChild++;
-                        return currentChild == children.Count ? Status.Success : Status.Running;
+                        break;
                 }
             }
 
@@ -155,6 +155,7 @@ namespace PathFinding.BehaviourTrees
             return Status.Success;
         }
     }
+
     public class Leaf : Node
     {
         readonly IStrategy strategy;
