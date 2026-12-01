@@ -18,6 +18,10 @@ public class NPCScript : MonoBehaviour
 
     [SerializeField] Alarm alarm;
 
+    [Header("Guardia (bonus)")]
+    [SerializeField] Transform guard;
+    [SerializeField] float guardNearRadius = 3f;
+
     [Header("Estado")]
     [SerializeField] bool hasLoot;
     [SerializeField] bool hasEscaped;
@@ -36,6 +40,7 @@ public class NPCScript : MonoBehaviour
         agent = GetComponent<NavMeshAgent>();
 
     }
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -56,12 +61,23 @@ public class NPCScript : MonoBehaviour
         Selector shouldEscape = new Selector("ShouldEscape");
         shouldEscape.AddChild(new Leaf("HasLoot?", new Condition(() => hasLoot)));
         shouldEscape.AddChild(new Leaf("AlarmActive?", new Condition(() => alarm != null && alarm.IsActive)));
+        shouldEscape.AddChild(new Leaf("GuardNear?", new Condition(IsGuardNear)));
 
         Sequence escape = new Sequence("Escape", EscapePriority);
         escape.AddChild(shouldEscape);
         escape.AddChild(new Leaf("MoveToVan", new MoveToTarget(transform, agent, van.transform, 3f)));  // continua
         escape.AddChild(new Leaf("EnterVan", new ActionStrategy(OnEscaped)));                          // instantánea
         return escape;
+    }
+
+    // Percepción del ladrón: ¿hay un guardia a menos de guardNearRadius metros?
+    bool IsGuardNear()
+    {
+        if (guard == null || !guard.gameObject.activeInHierarchy) return false;
+
+        Vector3 toGuard = guard.position - transform.position;
+        toGuard.y = 0f;
+        return toGuard.magnitude <= guardNearRadius;
     }
 
     Selector BuildStealSomething()
@@ -123,8 +139,13 @@ public class NPCScript : MonoBehaviour
         GUILayout.EndArea();
     }
 
-    static string Colorize(string text) => string.IsNullOrEmpty(text) ? "" : text
-        .Replace("Success", "<color=#66ff66>SUCCESS</color>")
-        .Replace("Failure", "<color=#ff6666>FAILURE</color>")
-        .Replace("Running", "<color=#ffff66>RUNNING</color>");
+    static string Colorize(string text) => string.IsNullOrEmpty(text) ? "" : text.Replace("Success", "<color=#66ff66>SUCCESS</color>").Replace("Failure", "<color=#ff6666>FAILURE</color>").Replace("Running", "<color=#ffff66>RUNNING</color>");
+
+    // Radio de GuardNear?: azul = guardia lejos, rojo = guardia dentro del radio.
+    void OnDrawGizmos()
+    {
+        if (guard == null) return;
+        Gizmos.color = IsGuardNear() ? Color.red : new Color(0f, 0.8f, 1f);
+        Gizmos.DrawWireSphere(transform.position, guardNearRadius);
+    }
 }

@@ -3,7 +3,7 @@
 Práctica de Behaviour Trees (Task06) de Inteligencia Artificial.
 **Autor:** Pablo Rodríguez Zuriaga
 
-Un ladrón entra en un museo, decide qué robar, reacciona a la alarma y huye en una furgoneta. Todas las decisiones las toma un Behaviour Tree; en `Update()` no hay ningún `if/else` que decida qué hace el ladrón.
+Un ladrón entra en un museo, decide qué robar, reacciona a la alarma y a un guardia y huye en una furgoneta. Todas las decisiones las toma un Behaviour Tree; en `Update()` no hay ningún `if/else` que decida qué hace el ladrón.
 
 - **Motor:** Unity 6 (URP), NavMesh para el movimiento.
 - **Escena:** `Assets/BTree.unity`.
@@ -19,14 +19,17 @@ Un ladrón entra en un museo, decide qué robar, reacciona a la alarma y huye en
 | `G` | Quitar / poner la gema |
 | `M` | Quitar / poner la Mona Lisa |
 | `A` | Activar / desactivar la alarma |
+| `H` | Quitar / poner el guardia |
 | `R` | Reiniciar la escena |
 
 En pantalla hay dos paneles:
 
 - **Arriba a la izquierda, el ladrón:** estado de la raíz, si lleva botín y las hojas que se han evaluado en el último tick con su resultado (SUCCESS en verde, FAILURE en rojo, RUNNING en amarillo).
-- **Arriba a la derecha, los controles:** el estado de la gema, la Mona Lisa y la alarma.
+- **Arriba a la derecha, los controles:** el estado de la gema, la Mona Lisa, la alarma y el guardia.
 
-Al arrancar, la consola imprime el árbol completo con sus prioridades.
+Al arrancar, la consola imprime el árbol del ladrón y el del guardia con sus prioridades. Con el botón **Gizmos** activado en la ventana Game se ven el cono de visión del guardia y el radio de cercanía del ladrón.
+
+Para evaluar los escenarios base sin interferencias, desmarca **Guard Enabled On Start** en el objeto `TestControls`: cada `R` empezará sin guardia y `H` lo añade.
 
 ## El árbol
 
@@ -36,7 +39,8 @@ BehaviourTree: ThiefBT
       ├── [100] Sequence: Escape
       │     ├── Selector: ShouldEscape
       │     │     ├── HasLoot?
-      │     │     └── AlarmActive?
+      │     │     ├── AlarmActive?
+      │     │     └── GuardNear?        (bonus)
       │     ├── MoveToVan
       │     └── EnterVan
       ├── [50]  Selector: StealSomething
@@ -67,6 +71,7 @@ BehaviourTree: ThiefBT
 |---|---|---|---|
 | `HasLoot?` | `Condition` | Condición | SUCCESS si ya ha robado algo |
 | `AlarmActive?` | `Condition` | Condición | SUCCESS si la alarma está activa |
+| `GuardNear?` | `Condition` | Condición | SUCCESS si el guardia está a menos de `guardNearRadius` (3 m) |
 | `Is<Objeto>Present?` | `Condition` | Condición | SUCCESS si el objeto sigue en el museo |
 | `MoveTo<Objeto>` / `MoveToVan` | `MoveToTarget` | Acción **continua** | RUNNING mientras camina, SUCCESS al llegar, FAILURE si el objetivo desaparece |
 | `Steal<Objeto>` | `Steal` | Acción **instantánea** | SUCCESS en el mismo tick (desactiva el objeto y marca `hasLoot`) |
@@ -79,7 +84,7 @@ Moverse lleva varios ticks y robar ocurre en uno. Esa diferencia se ve en el pan
 
 | Prioridad | Rama | Cuándo gana |
 |---|---|---|
-| 100 | Escape | Lleva botín o suena la alarma |
+| 100 | Escape | Lleva botín, suena la alarma o tiene un guardia cerca |
 | 50 | StealSomething | Queda algo que robar |
 | 10 | Patrol | No hay nada mejor que hacer |
 
@@ -142,8 +147,9 @@ Las secuencias de robo se construyen con `BuildStealSequence(nombre, objeto, dis
 | `Assets/Scripts/Node.cs` | Framework del árbol: `Node`, `Sequence`, `Selector`, `PrioritySelector`, `Leaf`, `Inverter`, `UntilFail`, `BehaviourTree` (con `PrintTree` y la traza por tick) |
 | `Assets/Scripts/Strategies.cs` | `IStrategy`, `Condition`, `ActionStrategy`, `MoveToTarget`, `PatrolStrategy`, `Steal` |
 | `Assets/Scripts/NPCScript.cs` | El ladrón: construye el árbol, guarda su estado (`hasLoot`, `hasEscaped`) y dibuja el panel de debug |
+| `Assets/Scripts/GuardScript.cs` | El guardia (bonus): su propio Behaviour Tree, la visión y el gizmo del cono |
 | `Assets/Scripts/Alarm.cs` | Estado de la alarma, tecla `A` y luz roja parpadeante |
-| `Assets/Scripts/TestControl.cs` | Teclas `G`, `M` y `R` y panel de controles |
+| `Assets/Scripts/TestControl.cs` | Teclas `G`, `M`, `H` y `R` y panel de controles |
 
 `Alarm` y `TestControl` solo cambian el estado del mundo. No toman ninguna decisión por el ladrón.
 
@@ -171,3 +177,56 @@ Las secuencias de robo se construyen con `BuildStealSequence(nombre, objeto, dis
 | 4 | `R` y en seguida `G` y `M` | Patrulla WP1 → WP4 en bucle |
 
 Extra: en el escenario 4, si pulsas `G` mientras patrulla, deja la patrulla y va a por la gema (50 gana a 10).
+
+## Bonus: el guardia
+
+El guardia amplía el árbol del ladrón y además tiene su propio Behaviour Tree, construido con el mismo framework.
+
+### Árbol del guardia
+
+```
+BehaviourTree: GuardBT
+└── PrioritySelector: Guard
+      ├── [50] Sequence: Detect
+      │     ├── CanSeeThief?
+      │     ├── Inverter: AlarmOff?
+      │     │     └── AlarmActive?
+      │     └── RaiseAlarm
+      └── [10] Patrol            (GWP1 → GWP4 en bucle)
+```
+
+| Nodo | Tipo | Qué hace |
+|---|---|---|
+| `CanSeeThief?` | Condición | SUCCESS si el ladrón está a menos de `viewDistance` (8 m), dentro de un cono de `viewAngle` (90°) y sin ningún collider en medio |
+| `AlarmOff?` | Decorador `Inverter` | Invierte `AlarmActive?`: la secuencia solo sigue si la alarma está apagada. Sin él, `RaiseAlarm` se ejecutaría en cada frame mientras viera al ladrón |
+| `RaiseAlarm` | Acción instantánea (`ActionStrategy`) | Activa la alarma |
+| `Patrol` | Acción continua (`PatrolStrategy`) | La misma strategy que usa el ladrón, con otra ruta |
+
+La línea de visión se comprueba con `Physics.RaycastAll` ignorando triggers y las piezas del propio guardia y del ladrón, porque los dos están hechos de varias primitivas con su collider.
+
+### Cómo reacciona el ladrón
+
+El ladrón tiene dos formas de enterarse de que hay un guardia:
+
+| Percepción | De quién es | Resultado |
+|---|---|---|
+| El guardia **ve** al ladrón (`CanSeeThief?`) | Del guardia | Suena la alarma y el ladrón huye por `AlarmActive?` |
+| El ladrón **nota** al guardia cerca (`GuardNear?`) | Del ladrón | Huye directamente, sin alarma |
+
+El radio de `GuardNear?` (3 m) es menor que la vista del guardia (8 m). Si el guardia mira hacia el ladrón, le ve antes y da la alarma; `GuardNear?` cubre el caso en que el guardia está de espaldas.
+
+Ninguno de los dos cambia la estructura del árbol del ladrón: `GuardNear?` es una hoja más dentro de `ShouldEscape`, y la alarma ya estaba conectada.
+
+### Gizmos
+
+- **Cono amarillo** delante del guardia: su campo de visión. Se pone **rojo**, con una línea hasta el ladrón, cuando le ve.
+- **Círculo azul** alrededor del ladrón: el radio de `GuardNear?`. Se pone **rojo** cuando el guardia está dentro.
+
+### Cómo probarlo
+
+| # | Cómo reproducirlo | Resultado |
+|---|---|---|
+| B1 | Con el guardia activo, dejar que se cruce de frente con el ladrón | El cono se pone rojo, suena la alarma y el ladrón deja lo que estuviera haciendo para huir |
+| B2 | Que el ladrón pase a menos de 3 m del guardia mientras este está de espaldas | El círculo se pone rojo y el ladrón huye **sin alarma** (`GuardNear? → SUCCESS` en el panel) |
+| B3 | Con la alarma ya activa, que el guardia vea al ladrón | No vuelve a dar la alarma (el log `[Guard] ¡He visto al ladrón!` sale una sola vez) y sigue patrullando |
+| B4 | Pulsar `H` | El guardia desaparece y los escenarios 1 a 4 funcionan como sin bonus |
