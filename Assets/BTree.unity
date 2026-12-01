@@ -2393,6 +2393,8 @@ MonoBehaviour:
   monaLisa: {fileID: 1904932022}
   gem: {fileID: 1952432150}
   van: {fileID: 894646487}
+  hasLoot: 0
+  lastStatus: 0
 --- !u!136 &642336166
 CapsuleCollider:
   m_ObjectHideFlags: 0

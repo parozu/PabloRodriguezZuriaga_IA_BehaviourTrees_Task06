@@ -31,19 +31,27 @@ public class NPCScript : MonoBehaviour
     {
         tree = new BehaviourTree("Thief");
 
-        //Secuencia: Robar la Gema
-        Leaf isGemPresent = new Leaf("IsGemPresent?", new Condition(() => gem.activeInHierarchy));
-        Leaf moveToGem = new Leaf("MoveToGem", new MoveToTarget(transform, agent, gem.transform));
-        Leaf stealGem = new Leaf("StealGem", new Steal(gem, OnItemStolen));
+        //Selector
+        Selector stealSomething = new Selector("StealSomething");
+        stealSomething.AddChild(BuildStealSequence("Gem", gem));
+        stealSomething.AddChild(BuildStealSequence("MonaLisa", monaLisa, 2f));
 
-        Sequence stealGemSequence = new Sequence("StealGem");
-        stealGemSequence.AddChild(isGemPresent);
-        stealGemSequence.AddChild(moveToGem);
-        stealGemSequence.AddChild(stealGem);
-
-        tree.AddChild(stealGemSequence);
+        tree.AddChild(stealSomething);
 
         tree.PrintTree();
+    }
+
+    Sequence BuildStealSequence(string itemName, GameObject item, float arriveDistance = 1f)
+    {
+        Leaf isPresent = new Leaf($"Is{itemName}Present?", new Condition(() => item.activeInHierarchy));
+        Leaf moveTo = new Leaf($"MoveTo{itemName}", new MoveToTarget(transform, agent, item.transform, arriveDistance));
+        Leaf steal = new Leaf($"Steal{itemName}", new Steal(item, OnItemStolen));
+
+        Sequence sequence = new Sequence($"Steal{itemName}");
+        sequence.AddChild(isPresent);
+        sequence.AddChild(moveTo);
+        sequence.AddChild(steal);
+        return sequence;
     }
 
     // Update is called once per frame
