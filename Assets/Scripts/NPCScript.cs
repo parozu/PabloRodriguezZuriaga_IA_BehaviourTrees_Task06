@@ -16,6 +16,8 @@ public class NPCScript : MonoBehaviour
     [SerializeField] GameObject gem;
     [SerializeField] GameObject van;
 
+    [SerializeField] Alarm alarm;
+
     [Header("Estado")]
     [SerializeField] bool hasLoot;
     [SerializeField] bool hasEscaped;
@@ -49,11 +51,12 @@ public class NPCScript : MonoBehaviour
     {
         Selector shouldEscape = new Selector("ShouldEscape");
         shouldEscape.AddChild(new Leaf("HasLoot?", new Condition(() => hasLoot)));
+        shouldEscape.AddChild(new Leaf("AlarmActive?", new Condition(() => alarm != null && alarm.IsActive)));
 
         Sequence escape = new Sequence("Escape", EscapePriority);
         escape.AddChild(shouldEscape);
         escape.AddChild(new Leaf("MoveToVan", new MoveToTarget(transform, agent, van.transform, 3f)));  // continua
-        escape.AddChild(new Leaf("EnterVan",  new ActionStrategy(OnEscaped)));                          // instantánea
+        escape.AddChild(new Leaf("EnterVan", new ActionStrategy(OnEscaped)));                          // instantánea
         return escape;
     }
 
