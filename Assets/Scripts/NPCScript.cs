@@ -26,6 +26,10 @@ public class NPCScript : MonoBehaviour
     BehaviourTree tree;
     [Space(8), SerializeField] Node.Status lastStatus;
 
+    [Header("Debug")]
+    [SerializeField] bool showDebugPanel = true;
+    string tickTrace;
+
 
     void Awake()
     {
@@ -84,12 +88,8 @@ public class NPCScript : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        Node.Status status = tree.Process();
-
-        if (status != lastStatus)
-        {
-            lastStatus = status;
-        }
+        lastStatus = tree.Process();
+        tickTrace  = tree.GetTickTrace();
     }
 
     void OnItemStolen(GameObject item)
@@ -105,4 +105,26 @@ public class NPCScript : MonoBehaviour
         Debug.Log("[Thief] Ha escapado en la furgoneta");
         gameObject.SetActive(false);
     }
+
+    // Panel de debug: estado de la raíz y hojas evaluadas en el último tick.
+    void OnGUI()
+    {
+        if (!showDebugPanel || tree == null) return;
+
+        GUIStyle rich = new GUIStyle(GUI.skin.label) { richText = true, fontSize = 14 };
+
+        GUILayout.BeginArea(new Rect(10f, 10f, 320f, 300f), GUI.skin.box);
+        GUILayout.Label("<b>LADRÓN · Behaviour Tree</b>", rich);
+        GUILayout.Label($"Raíz: {Colorize(lastStatus.ToString())}", rich);
+        GUILayout.Label($"Botín: {(hasLoot ? "SÍ" : "NO")}", rich);
+        GUILayout.Space(6f);
+        GUILayout.Label("<b>Hojas evaluadas este tick:</b>", rich);
+        GUILayout.Label(Colorize(tickTrace), rich);
+        GUILayout.EndArea();
+    }
+
+    static string Colorize(string text) => string.IsNullOrEmpty(text) ? "" : text
+        .Replace("Success", "<color=#66ff66>SUCCESS</color>")
+        .Replace("Failure", "<color=#ff6666>FAILURE</color>")
+        .Replace("Running", "<color=#ffff66>RUNNING</color>");
 }

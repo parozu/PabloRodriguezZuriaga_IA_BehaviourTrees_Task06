@@ -91,6 +91,9 @@ namespace PathFinding.BehaviourTrees
         public readonly List<Node> children = new();
         protected int currentChild;
 
+        public Status LastStatus {get; protected set; }
+        public int LastTickFrame {get; protected set; } = -1;
+
         public Node(string name = "Node", int priority = 0)
         {
             this.name = name;
@@ -172,7 +175,12 @@ namespace PathFinding.BehaviourTrees
             this.strategy = strategy;
         }
 
-        public override Status Process() => strategy.Process();
+        public override Status Process()
+        {
+            LastStatus = strategy.Process();
+            LastTickFrame = Time.frameCount;
+            return LastStatus;
+        }
 
         public override void Reset() => strategy.Reset();
     }
@@ -205,14 +213,33 @@ namespace PathFinding.BehaviourTrees
 
         static void PrintNode(Node node, int indentLevel, StringBuilder sb)
         {
-            sb.Append(' ', indentLevel * 2).AppendLine(node.name);
+            sb.Append(' ', indentLevel * 2).Append(node.name);
+            if (node.priority != 0) sb.Append($" [{node.priority}]");
+            sb.AppendLine();
+
             foreach (Node child in node.children)
             {
                 PrintNode(child, indentLevel + 1, sb);
             }
         }
+
+        // Hojas ejecutadas en este frame, en orden de evaluación, con su resultado.
+        public string GetTickTrace()
+        {
+            StringBuilder sb = new StringBuilder();
+            AppendTrace(this, sb);
+            return sb.ToString();
+        }
+
+        static void AppendTrace(Node node, StringBuilder sb)
+        {
+            if (node is Leaf && node.LastTickFrame == Time.frameCount)
+                sb.AppendLine($"{node.name} → {node.LastStatus}");
+
+            foreach (Node child in node.children)
+            {
+                AppendTrace(child, sb);
+            }
+        }
     }
-
-
-
 }
