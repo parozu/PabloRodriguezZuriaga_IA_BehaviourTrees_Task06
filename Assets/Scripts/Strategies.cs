@@ -1,4 +1,3 @@
-using Mono.Cecil;
 using System;
 using System.Collections.Generic;
 using UnityEngine.AI;
@@ -103,37 +102,69 @@ namespace PathFinding.BehaviourTrees
             return Node.Status.Running;
         }
 
-        public void Reset() => currentIndex = 0;
+        public void Reset()
+        {
+            currentIndex = 0;
+            isMovingToPoint = false;
+        }
     }
 
     public class MoveToTarget : IStrategy {
         readonly Transform entity;
         readonly NavMeshAgent agent;
         readonly Transform target;
-        bool isPathCalculated;
+        readonly float arriveDistance;
 
-        public MoveToTarget(Transform entity, NavMeshAgent agent, Transform target) {
+        bool hasDestination;
+        Vector3 lastTargetPosition;
+
+        public MoveToTarget(Transform entity, NavMeshAgent agent, Transform target, float arriveDistance = 1f) {
             this.entity = entity;
             this.agent = agent;
             this.target = target;
+            this.arriveDistance = arriveDistance;
         }
 
         public Node.Status Process() {
-            if (Vector3.Distance(entity.position, target.position) < 1f) {
+            if (target == null || !target.gameObject.activeInHierarchy)
+            {
+                Stop();
+                return Node.Status.Failure;
+            }
+
+            if (HasArrived())
+            {
+                Stop();
                 return Node.Status.Success;
             }
-            
-            agent.SetDestination(target.position);
-            entity.LookAt(target.position);
 
-            if (agent.pathPending) {
-                isPathCalculated = true;
+            if (!hasDestination || (target.position - lastTargetPosition).sqrMagnitude > 0.01f)
+            {
+                agent.SetDestination(target.position);
+                lastTargetPosition = target.position;
+                hasDestination = true;
             }
-            Debug.Log("Running...");
+
             return Node.Status.Running;
         }
 
-        public void Reset() => isPathCalculated = false;
+        bool HasArrived()
+        {
+            //Distancia en horizontal
+            Vector3 toTarget = target.position - entity.position;
+            toTarget.y = 0f;
+            if (toTarget.magnitude <= arriveDistance) return true;
+
+            return hasDestination && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.1f;
+        }
+
+        void Stop()
+        {
+            if (agent.hasPath) agent.ResetPath();
+            hasDestination = false;
+        }
+
+        public void Reset() => hasDestination = false;
     }    
 
 }

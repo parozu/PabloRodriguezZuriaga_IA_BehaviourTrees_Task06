@@ -107,7 +107,6 @@ namespace PathFinding.BehaviourTrees
 
     public class Selector : Node
     {
-        public Selector(string name) : base(name) { }
         public Selector(string name, int priority = 0) : base(name, priority) { }
 
         public override Status Process()
@@ -133,7 +132,7 @@ namespace PathFinding.BehaviourTrees
     }
     public class Sequence : Node
     {
-        public Sequence(string name) : base(name) { }
+        public Sequence(string name, int priority = 0) : base(name, priority) { }
 
         public override Status Process()
         {
@@ -180,16 +179,14 @@ namespace PathFinding.BehaviourTrees
         {
             while (currentChild < children.Count) { 
                 var status = children[currentChild].Process();
-                if(status != Status.Success)
-                {
-                    return status;
-                }
+                if(status != Status.Success) return status;
                 currentChild++;
 
             }
+
+            //Todos los hijos han terminado con éxito. Reiniciamos para volver a evaluar desde el principio.
+            Reset();
             return Status.Success;
-
-
         }
 
         public void PrintTree()
