@@ -46,20 +46,27 @@ namespace PathFinding.BehaviourTrees
     public class PrioritySelector : Selector {
         List<Node> sortedChildren;
         List<Node> SortedChildren => sortedChildren ??= SortChildren();
+
+        Node runningChild;
         
         protected virtual List<Node> SortChildren() => children.OrderByDescending(child => child.priority).ToList();
         
         public PrioritySelector(string name, int priority = 0) : base(name, priority) { }
         
-        public override void Reset() {
+        public override void Reset()
+        {
             base.Reset();
             sortedChildren = null;
+            runningChild = null;
         }
         
-        public override Status Process() {
+        public override Status Process()
+        {
             foreach (var child in SortedChildren) {
                 switch (child.Process()) {
                     case Status.Running:
+                        if (runningChild != null && runningChild != child) runningChild.Reset();
+                        runningChild = child;
                         return Status.Running;
                     case Status.Success:
                         Reset();

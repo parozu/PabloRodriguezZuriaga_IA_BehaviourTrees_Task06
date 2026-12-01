@@ -6,8 +6,11 @@ using UnityEngine.AI;
 
 [RequireComponent(typeof(NavMeshAgent))]
 public class NPCScript : MonoBehaviour
-
 {
+    const int EscapePriority = 100;
+    const int StealPriority = 50;
+    const int PatrolPriority = 10;
+
     [SerializeField] List<Transform> waypoints = new();
     [SerializeField] GameObject monaLisa;
     [SerializeField] GameObject gem;
@@ -32,10 +35,10 @@ public class NPCScript : MonoBehaviour
     {
         tree = new BehaviourTree("ThiefBT");
 
-        //Selector
-        Selector thief = new Selector("Thief");
-        thief.AddChild(BuildEscapeSequence()); //Si debe huir --> HUYE
-        thief.AddChild(BuildStealSomething()); //Si no --> INTENTA ROBAR
+        PrioritySelector thief = new PrioritySelector("Thief");
+        thief.AddChild(BuildEscapeSequence()); //100
+        thief.AddChild(BuildStealSomething()); //50
+        thief.AddChild(new Leaf("Patrol", new PatrolStrategy(transform, agent, waypoints), PatrolPriority));  // 10
 
         tree.AddChild(thief);
 
@@ -47,7 +50,7 @@ public class NPCScript : MonoBehaviour
         Selector shouldEscape = new Selector("ShouldEscape");
         shouldEscape.AddChild(new Leaf("HasLoot?", new Condition(() => hasLoot)));
 
-        Sequence escape = new Sequence("Escape");
+        Sequence escape = new Sequence("Escape", EscapePriority);
         escape.AddChild(shouldEscape);
         escape.AddChild(new Leaf("MoveToVan", new MoveToTarget(transform, agent, van.transform, 3f)));  // continua
         escape.AddChild(new Leaf("EnterVan",  new ActionStrategy(OnEscaped)));                          // instantánea
@@ -56,7 +59,7 @@ public class NPCScript : MonoBehaviour
 
     Selector BuildStealSomething()
     {
-        Selector stealSomething = new Selector("StealSomething");
+        Selector stealSomething = new Selector("StealSomething", StealPriority);
         stealSomething.AddChild(BuildStealSequence("Gem", gem));
         stealSomething.AddChild(BuildStealSequence("MonaLisa", monaLisa, 2f));
         return stealSomething;

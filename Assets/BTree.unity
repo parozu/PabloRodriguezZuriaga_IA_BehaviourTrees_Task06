@@ -2394,6 +2394,7 @@ MonoBehaviour:
   gem: {fileID: 1952432150}
   van: {fileID: 894646487}
   hasLoot: 0
+  hasEscaped: 0
   lastStatus: 0
 --- !u!136 &642336166
 CapsuleCollider:
